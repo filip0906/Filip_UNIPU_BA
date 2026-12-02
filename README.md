@@ -1,9 +1,9 @@
 # Naziv projekta
 
-Autor: Ime Prezime
+Autor: Filip Marić
 
-JMBAG:
+JMBAG: 0314020904
 
-Oblik: Redovan/Online
+Oblik: Online
 
 Jedna rečenica: što aplikacija radi i za koju zajednicu.
