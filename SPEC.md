@@ -15,19 +15,20 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 |---|---|
 | Naziv, oznaka, decimale | SMART Token, SMT, 0 decimala |
 | Izdavanje | Izdaju učitelji (više njih). Iznos po dodjeli ne smije biti veći od najvećeg broja bodova grupe zadataka; to provjerava ugovor |
-| Ukupna količina | Nema gornje granice. Tokeni se brišu na kraju školske godine (mehanizam: vidi Otvorena pitanja) |
+| Ukupna količina | Nema gornje granice. Na kraju školske godine administrator (ili vlasnik) pokreće brisanje: svi tokeni se spaljuju, a neiskorišteni kuponi istječu |
 | Prenosivost | Nije dopuštena. Učenici ne mogu slati tokene jedni drugima; ne vrijedi ni `transfer` ni `transferFrom` |
 | Trošenje | Pri kupnji nagrade tokeni se spaljuju |
 | Administratori | Dodaje i uklanja ih vlasnik |
-| Gubitak ključa | Vlasnik može unaprijed prenijeti vlasništvo na novu adresu |
+| Gubitak ključa | Vlasnik može unaprijed prenijeti vlasništvo na novu adresu, u dva koraka: vlasnik predloži novu adresu, a nova adresa mora potvrditi preuzimanje. Do potvrde stara adresa ostaje vlasnik |
 
 ## Odluke o modulu
 - **Grupe zadataka:** svaki učitelj stvara grupu za pojedino gradivo i određuje joj najveći broj bodova. Najveći broj bodova se poslije ne može mijenjati.
-- **Dodjela:** svaki učenik za grupu zadataka dobije bodove samo jednom, a iznos je najviše jednak najvećem broju bodova grupe.
-- **Ispravak:** dodijeljeni iznos može se jednom promijeniti. Ispravak smiju napraviti učitelj koji je dodijelio bodove i administrator, i to samo dok učenik nije ništa potrošio. Novi iznos mora biti unutar najvećeg broja bodova grupe. Stari i novi iznos ostaju zapisani kao trag (tko, kada, što).
-- **Nagrade:** dodaju ih učitelji i administrator, koji im mogu mijenjati cijenu. Neke nagrade imaju zalihu.
+- **Dodjela:** svaki učenik za grupu zadataka dobije bodove samo jednom, a iznos je najviše jednak najvećem broju bodova grupe. Dodjela od 0 bodova je dopuštena (učenik može na grupi zadataka ostvariti 0 bodova), ali troši jedinu dodjelu učeniku u toj grupi; poslije se može jednom ispraviti.
+- **Granice:** grupa zadataka ne može imati najveći broj bodova 0, a nagrada ne može koštati 0 SMT.
+- **Ispravak:** dodijeljeni iznos može se jednom promijeniti. Ispravak smiju napraviti učitelj koji je dodijelio bodove, administrator i vlasnik, i to samo dok učenik nije ništa potrošio. Novi iznos mora biti unutar najvećeg broja bodova grupe. Stari i novi iznos ostaju zapisani kao trag (tko, kada, što).
+- **Nagrade:** dodaju ih učitelji i administrator, koji im mogu mijenjati cijenu. Neke nagrade imaju zalihu (npr. Arduino), a neke nemaju (npr. besplatno polugodište). Zaliha 0 znači da nagrade nema na stanju. Najveći mogući broj (`type(uint256).max`) znači da je zaliha neograničena i ne smanjuje se pri kupnji.
 - **Kupnja:** jedan poziv na lancu. Kad prođe, tokeni se spaljuju, zaliha se smanjuje i učenik dobiva kupon. Povrata nakon kupnje nema. Učenik ne može kupiti nagradu bez dovoljno bodova.
-- **Kupon:** označavaju ga iskorištenim svaki učitelj i administrator. Iskorišten kupon ne može se ponovno iskoristiti.
+- **Kupon:** označavaju ga iskorištenim svaki učitelj i administrator. Iskorišten kupon ne može se ponovno iskoristiti. Neiskorišteni kuponi istječu na kraju školske godine.
 
 ## Funkcije
 | Funkcija | Tko smije pozvati | Ulazni podaci | Što radi | Kada pada (poruka) |
@@ -35,14 +36,16 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `dodajUcitelja` | Vlasnik | adresa | Daje adresi ulogu učitelja | "Nisi vlasnik" |
 | `ukloniUcitelja` | Vlasnik | adresa | Oduzima ulogu učitelja | "Nisi vlasnik" |
 | `postaviAdministratora` | Vlasnik | adresa, da/ne | Daje ili oduzima ulogu administratora | "Nisi vlasnik" |
-| `prenesiVlasnistvo` | Vlasnik | nova adresa | Prenosi vlasništvo na novu adresu | "Nisi vlasnik" |
-| `stvoriGrupu` | Učitelj, vlasnik | gradivo, najveći broj bodova | Stvara grupu zadataka | "Nisi ucitelj" |
-| `dodijeliBodove` | Učitelj, vlasnik | grupa, učenik, iznos | Izdaje SMT učeniku, jednom po grupi | "Nisi ucitelj"; "Iznos prelazi najveci broj bodova grupe"; "Ucenik je vec dobio bodove za ovu grupu" |
-| `ispraviBodove` | Učitelj koji je dodijelio, administrator, vlasnik | grupa, učenik, novi iznos | Jednom mijenja dodijeljeni iznos, uz trag | "Nisi ovlasten za ispravak"; "Ucenik je vec potrosio bodove"; "Iznos prelazi najveci broj bodova grupe"; "Ispravak je vec jednom napravljen" |
-| `dodajNagradu` | Učitelj, administrator, vlasnik | cijena, zaliha | Dodaje nagradu u trgovinu | "Nisi ovlasten" |
-| `promijeniCijenu` | Učitelj, administrator, vlasnik | nagrada, nova cijena | Mijenja cijenu nagrade | "Nisi ovlasten" |
-| `kupiNagradu` | Učenik | nagrada | Spaljuje cijenu, smanjuje zalihu, izdaje kupon | "Nedovoljno bodova"; "Nagrada nije na zalihi" |
-| `oznaciKupon` | Učitelj, administrator, vlasnik | kupon | Označava kupon iskorištenim | "Nisi ovlasten"; "Kupon je vec iskoristen" |
+| `prenesiVlasnistvo` | Vlasnik | nova adresa | Predlaže novu adresu kao vlasnika; do potvrde stara adresa ostaje vlasnik | "Nisi vlasnik" |
+| `prihvatiVlasnistvo` | Predložena adresa | — | Potvrđuje preuzimanje; predložena adresa postaje vlasnik, a stara gubi ovlasti vlasnika | "Nisi predlozeni vlasnik" |
+| `stvoriGrupu` | Učitelj, vlasnik | gradivo, najveći broj bodova | Stvara grupu zadataka | "Nisi ucitelj"; "Najveci broj bodova mora biti veci od nule" |
+| `dodijeliBodove` | Učitelj, vlasnik | grupa, učenik, iznos | Izdaje SMT učeniku, jednom po grupi | "Nisi ucitelj"; "Iznos prelazi najveci broj bodova grupe"; "Ucenik je vec dobio bodove za ovu grupu"; "Grupa ne postoji" |
+| `ispraviBodove` | Učitelj koji je dodijelio, administrator, vlasnik | grupa, učenik, novi iznos | Jednom mijenja dodijeljeni iznos, uz trag | "Nisi ovlasten za ispravak"; "Ucenik je vec potrosio bodove"; "Iznos prelazi najveci broj bodova grupe"; "Ispravak je vec jednom napravljen"; "Dodjela ne postoji" |
+| `dodajNagradu` | Učitelj, administrator, vlasnik | cijena, zaliha | Dodaje nagradu u trgovinu | "Nisi ovlasten"; "Cijena mora biti veca od nule" |
+| `promijeniCijenu` | Učitelj, administrator, vlasnik | nagrada, nova cijena | Mijenja cijenu nagrade | "Nisi ovlasten"; "Cijena mora biti veca od nule"; "Nagrada ne postoji" |
+| `kupiNagradu` | Učenik | nagrada | Spaljuje cijenu, smanjuje zalihu, izdaje kupon | "Nedovoljno bodova"; "Nagrada nije na zalihi"; "Nagrada ne postoji" |
+| `oznaciKupon` | Učitelj, administrator, vlasnik | kupon | Označava kupon iskorištenim | "Nisi ovlasten"; "Kupon je vec iskoristen"; "Kupon je istekao"; "Kupon ne postoji" |
+| `zavrsiSkolskuGodinu` | Administrator, vlasnik | — | Spaljuje sve tokene (saldo svih učenika postaje 0) i označava neiskorištene kupone kao istekle | "Nisi ovlasten" |
 | `transfer`, `transferFrom` | Nitko | — | Isključeni | "Prijenos tokena nije dopusten" |
 
 ## Matrica ovlasti
@@ -52,6 +55,7 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `ukloniUcitelja` | da | ne | ne | ne | ne |
 | `postaviAdministratora` | da | ne | ne | ne | ne |
 | `prenesiVlasnistvo` | da | ne | ne | ne | ne |
+| `prihvatiVlasnistvo` | samo ako je predložena adresa | samo ako je predložena adresa | samo ako je predložena adresa | samo ako je predložena adresa | samo ako je predložena adresa |
 | `stvoriGrupu` | da | ne | da | ne | ne |
 | `dodijeliBodove` | da | ne | da | ne | ne |
 | `ispraviBodove` | da | da | samo ako je dodijelio | ne | ne |
@@ -59,10 +63,11 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `promijeniCijenu` | da | da | da | ne | ne |
 | `kupiNagradu` | ne | ne | ne | da | ne |
 | `oznaciKupon` | da | da | da | ne | ne |
+| `zavrsiSkolskuGodinu` | da | da | ne | ne | ne |
 | `transfer`, `transferFrom` | ne | ne | ne | ne | ne |
 
 ## Model podataka na lancu
-- Uloge adresa (vlasnik, administrator, učitelj).
+- Uloge adresa (vlasnik, administrator, učitelj) i predložena adresa novog vlasnika dok prijenos nije potvrđen.
 - Saldo SMT po adresi.
 - Grupa zadataka: identifikator, najveći broj bodova, tko ju je stvorio.
 - Dodjela po učeniku i grupi: dodijeljeni iznos, tko je dodijelio, je li ispravljena i je li učenik potrošio bodove.
@@ -89,7 +94,23 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - **K12 (uspjeh):** Zadano da učenik ima neiskorišten kupon, kada učitelj pozove `oznaciKupon`, tada je kupon označen iskorištenim.
 - **K13 (neuspjeh):** Zadano da je kupon već iskorišten, kada učitelj ili administrator ponovno pozove `oznaciKupon`, tada transakcija pada s porukom "Kupon je vec iskoristen".
 - **K14 (neuspjeh):** Zadano da račun nije vlasnik, kada pozove `dodajUcitelja`, tada transakcija pada s porukom "Nisi vlasnik", a uloga se ne mijenja.
-- **K15 (uspjeh):** Zadano da je račun vlasnik, kada pozove `prenesiVlasnistvo` s novom adresom, tada je nova adresa vlasnik, a stara više nema ovlasti vlasnika.
+- **K15 (uspjeh):** Zadano da je račun vlasnik, kada pozove `prenesiVlasnistvo` s novom adresom, tada je nova adresa zabilježena kao predložena, a stara adresa i dalje ima ovlasti vlasnika.
+- **K27 (uspjeh):** Zadano da je nova adresa predložena kao vlasnik, kada ta adresa pozove `prihvatiVlasnistvo`, tada je ona vlasnik, a stara adresa na svakoj funkciji koja traži vlasnika pada s porukom "Nisi vlasnik".
+- **K28 (neuspjeh):** Zadano da je nova adresa predložena kao vlasnik, kada neka druga adresa pozove `prihvatiVlasnistvo`, tada transakcija pada s porukom "Nisi predlozeni vlasnik", a stara adresa ostaje vlasnik.
+
+- **K16 (uspjeh):** Zadano da je račun administrator, da učenici imaju salda veća od 0 i da postoji neiskorišteni kupon, kada pozove `zavrsiSkolskuGodinu`, tada su svi saldi 0, ukupna količina tokena je 0 i kupon je istekao.
+- **K17 (neuspjeh):** Zadano da račun nije administrator ni vlasnik (npr. učitelj), kada pozove `zavrsiSkolskuGodinu`, tada transakcija pada s porukom "Nisi ovlasten", a saldi i kuponi se ne mijenjaju.
+- **K18 (neuspjeh):** Zadano da je kupon istekao nakon završetka školske godine, kada učitelj pozove `oznaciKupon`, tada transakcija pada s porukom "Kupon je istekao".
+- **K19 (uspjeh):** Zadano da nagrada ima neograničenu zalihu (najveći mogući broj) i da učenik ima dovoljno bodova, kada učenik pozove `kupiNagradu`, tada kupnja prolazi, tokeni su spaljeni, kupon je izdan, a zaliha ostaje neograničena.
+
+- **K20 (uspjeh):** Zadano da grupa ima najveći broj bodova 20, kada učitelj dodijeli točno 20 bodova, tada transakcija prolazi i učenik ima saldo 20 SMT.
+- **K21 (uspjeh):** Zadano da grupa ima najveći broj bodova 20 i da učenik nije dobio bodove za nju, kada učitelj dodijeli 0 bodova, tada transakcija prolazi, saldo učenika se ne mijenja, a učeniku za tu grupu više nije moguća nova dodjela (samo jedan ispravak).
+- **K22 (neuspjeh):** Zadano da je račun učitelj, kada pozove `stvoriGrupu` s najvećim brojem bodova 0, tada transakcija pada s porukom "Najveci broj bodova mora biti veci od nule", a grupa se ne stvara.
+- **K23 (neuspjeh):** Zadano da je račun učitelj, kada pozove `dodajNagradu` ili `promijeniCijenu` s cijenom 0, tada transakcija pada s porukom "Cijena mora biti veca od nule", a nagrada i cijena se ne mijenjaju.
+
+- **K24 (neuspjeh):** Zadano da grupa 999 ne postoji, kada učitelj pozove `dodijeliBodove` za grupu 999, tada transakcija pada s porukom "Grupa ne postoji", a saldo se ne mijenja.
+- **K25 (neuspjeh):** Zadano da učenik nije dobio bodove za grupu, kada učitelj pozove `ispraviBodove` za tog učenika i grupu, tada transakcija pada s porukom "Dodjela ne postoji", a saldo se ne mijenja.
+- **K26 (neuspjeh):** Zadano da nagrada ili kupon ne postoje, kada netko pozove `kupiNagradu`, `promijeniCijenu` ili `oznaciKupon` s tim identifikatorom, tada transakcija pada s porukom "Nagrada ne postoji", odnosno "Kupon ne postoji", a stanje se ne mijenja.
 
 ## Izvan opsega
 - Povrat tokena nakon kupnje.
@@ -99,12 +120,11 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - Spremanje osobnih podataka na blockchain.
 
 ## Otvorena pitanja
-1. **Brisanje tokena na kraju školske godine:** tko to pokreće i kako se izvodi (npr. spaljivanje svih salda jednom funkcijom)?
+1. **Nakon završetka školske godine:** mogu li učenici ponovno dobiti bodove za istu grupu zadataka u novoj godini? Računa li se spaljivanje na kraju godine kao "potrošnja" za ispravak?
 2. **Administrator:** smije li dodavati učitelje ili grupe, i smije li dodijeliti bodove? U matrici je za sada "ne", a potvrditi treba i razliku između vlasnika i administratora.
-3. **Zaliha nagrade:** kako se označava nagrada bez zalihe (npr. zaliha 0 = neograničeno) i smije li se zaliha kasnije mijenjati?
-4. **Opis i naziv nagrade:** spremaju li se na lancu ili izvan njega?
-5. **Ispravak:** pod "ništa potrošio" mislim na cijelo vrijeme (spaljeni iznos učenika je 0). Potvrditi.
-6. **Pravednost dodjele izvan ugovora:** tko procjenjuje je li dodjela pravedna (ugovor provjerava samo najveći broj bodova)?
+3. **Opis i naziv nagrade:** spremaju li se na lancu ili izvan njega?
+4. **Ispravak:** pod "ništa potrošio" mislim na cijelo vrijeme (spaljeni iznos učenika je 0). Potvrditi.
+5. **Pravednost dodjele izvan ugovora:** tko procjenjuje je li dodjela pravedna (ugovor provjerava samo najveći broj bodova)?
 
 ## Sljedivost
 (popunjava se u Etapi 3)
