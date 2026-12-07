@@ -7,7 +7,7 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - **Vlasnik:** ima sve ovlasti. Dodaje i uklanja učitelje i administratora te može prenijeti vlasništvo na novu adresu.
 - **Administrator (cijelog sustava):** ispravlja dodjelu bodova, dodaje nagrade, mijenja cijene i označava kupone iskorištenima.
 - **Učitelj (može ih biti više):** stvara grupe zadataka, dodjeljuje bodove, dodaje nagrade, mijenja cijene i označava kupone iskorištenima.
-- **Učenik:** ima SMT na svojoj adresi, kupuje nagrade i vidi samo svoje bodove.
+- **Učenik:** ima SMT na svojoj adresi i kupuje nagrade. Podaci na lancu su javni; aplikacija (web sučelje) učeniku prikazuje samo njegove bodove i kupone, a adrese nisu povezane s imenima na lancu.
 - **Posjetitelj:** adresa bez uloge, nema nikakvih ovlasti.
 
 ## Odluke o tokenu
@@ -15,9 +15,9 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 |---|---|
 | Naziv, oznaka, decimale | SMART Token, SMT, 0 decimala |
 | Izdavanje | Izdaju učitelji (više njih). Iznos po dodjeli ne smije biti veći od najvećeg broja bodova grupe zadataka; to provjerava ugovor |
-| Ukupna količina | Nema gornje granice. Na kraju školske godine administrator (ili vlasnik) pokreće brisanje: svi tokeni se spaljuju, a neiskorišteni kuponi istječu |
-| Prenosivost | Nije dopuštena. Učenici ne mogu slati tokene jedni drugima; ne vrijedi ni `transfer` ni `transferFrom` |
-| Trošenje | Pri kupnji nagrade tokeni se spaljuju |
+| Ukupna količina | Nema gornje granice. Na kraju školske godine administrator (ili vlasnik) pokreće brisanje: svi tokeni se spaljuju, a broj školske godine povećava se za 1 |
+| Prenosivost | Nije dopuštena. Učenici ne mogu slati tokene jedni drugima; `transfer`, `transferFrom` i `approve` padaju, a `allowance` uvijek vraća 0 |
+| Trošenje | Pri kupnji nagrade tokeni se spaljuju. Spaljivati smije samo ugovor trgovine (modul), i to funkcijom `spaliZaKupnju`. Adresu modula postavlja vlasnik u tokenu i smije je kasnije zamijeniti novom; od zamjene spaljivati smije samo novi modul |
 | Administratori | Dodaje i uklanja ih vlasnik |
 | Gubitak ključa | Vlasnik može unaprijed prenijeti vlasništvo na novu adresu, u dva koraka: vlasnik predloži novu adresu, a nova adresa mora potvrditi preuzimanje. Do potvrde stara adresa ostaje vlasnik |
 
@@ -28,7 +28,9 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - **Ispravak:** dodijeljeni iznos može se jednom promijeniti. Ispravak smiju napraviti učitelj koji je dodijelio bodove, administrator i vlasnik, i to samo dok učenik nije ništa potrošio. Novi iznos mora biti unutar najvećeg broja bodova grupe. Stari i novi iznos ostaju zapisani kao trag (tko, kada, što).
 - **Nagrade:** dodaju ih učitelji i administrator, koji im mogu mijenjati cijenu. Neke nagrade imaju zalihu (npr. Arduino), a neke nemaju (npr. besplatno polugodište). Zaliha 0 znači da nagrade nema na stanju. Najveći mogući broj (`type(uint256).max`) znači da je zaliha neograničena i ne smanjuje se pri kupnji.
 - **Kupnja:** jedan poziv na lancu. Kad prođe, tokeni se spaljuju, zaliha se smanjuje i učenik dobiva kupon. Povrata nakon kupnje nema. Učenik ne može kupiti nagradu bez dovoljno bodova.
-- **Kupon:** označavaju ga iskorištenim svaki učitelj i administrator. Iskorišten kupon ne može se ponovno iskoristiti. Neiskorišteni kuponi istječu na kraju školske godine.
+- **Kupon:** označavaju ga iskorištenim svaki učitelj i administrator. Iskorišten kupon ne može se ponovno iskoristiti. Kupon pamti broj školske godine u kojoj je kupljen i vrijedi samo u toj godini; kad se godina završi, neiskorišteni kupon je istekao.
+- **Podjela na ugovore:** token (`ISmartToken`) sadrži ERC-20 dio, uloge, vlasništvo, modul i spaljivanje (`spaliZaKupnju`), grupe, dodjelu, ispravak i kraj godine. Modul (`ISmartModul`) sadrži nagrade, kupnju i kupone.
+- **Tipovi:** identifikatori (grupa, nagrada, kupon), iznosi, cijene i zalihe su `uint256`; gradivo je `string`. `stvoriGrupu`, `dodajNagradu` i `kupiNagradu` vraćaju novi identifikator.
 
 ## Funkcije
 | Funkcija | Tko smije pozvati | Ulazni podaci | Što radi | Kada pada (poruka) |
@@ -45,8 +47,10 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `promijeniCijenu` | Učitelj, administrator, vlasnik | nagrada, nova cijena | Mijenja cijenu nagrade | "Nisi ovlasten"; "Cijena mora biti veca od nule"; "Nagrada ne postoji" |
 | `kupiNagradu` | Učenik | nagrada | Spaljuje cijenu, smanjuje zalihu, izdaje kupon | "Nedovoljno bodova"; "Nagrada nije na zalihi"; "Nagrada ne postoji" |
 | `oznaciKupon` | Učitelj, administrator, vlasnik | kupon | Označava kupon iskorištenim | "Nisi ovlasten"; "Kupon je vec iskoristen"; "Kupon je istekao"; "Kupon ne postoji" |
-| `zavrsiSkolskuGodinu` | Administrator, vlasnik | — | Spaljuje sve tokene (saldo svih učenika postaje 0) i označava neiskorištene kupone kao istekle | "Nisi ovlasten" |
-| `transfer`, `transferFrom` | Nitko | — | Isključeni | "Prijenos tokena nije dopusten" |
+| `zavrsiSkolskuGodinu` | Administrator, vlasnik | — | Spaljuje sve tokene (saldo svih učenika postaje 0) i povećava broj školske godine za 1; time neiskorišteni kuponi istječu | "Nisi ovlasten" |
+| `postaviModul` | Vlasnik | adresa modula | Postavlja ili zamjenjuje ugovor trgovine koji smije spaljivati SMT pri kupnji | "Nisi vlasnik" |
+| `spaliZaKupnju` | Samo postavljeni modul | učenik, iznos | Spaljuje iznos SMT s adrese učenika pri kupnji nagrade | "Nisi ovlasten" |
+| `transfer`, `transferFrom`, `approve` | Nitko | — | Isključeni | "Prijenos tokena nije dopusten" |
 
 ## Matrica ovlasti
 | Funkcija | Vlasnik | Administrator | Učitelj | Učenik | Posjetitelj |
@@ -64,16 +68,19 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `kupiNagradu` | ne | ne | ne | da | ne |
 | `oznaciKupon` | da | da | da | ne | ne |
 | `zavrsiSkolskuGodinu` | da | da | ne | ne | ne |
-| `transfer`, `transferFrom` | ne | ne | ne | ne | ne |
+| `postaviModul` | da | ne | ne | ne | ne |
+| `spaliZaKupnju` | ne | ne | ne | ne | ne (samo postavljeni modul) |
+| `transfer`, `transferFrom`, `approve` | ne | ne | ne | ne | ne |
 
 ## Model podataka na lancu
 - Uloge adresa (vlasnik, administrator, učitelj) i predložena adresa novog vlasnika dok prijenos nije potvrđen.
 - Saldo SMT po adresi.
+- Broj trenutne školske godine i adresa modula (trgovine).
 - Grupa zadataka: identifikator, najveći broj bodova, tko ju je stvorio.
-- Dodjela po učeniku i grupi: dodijeljeni iznos, tko je dodijelio, je li ispravljena i je li učenik potrošio bodove.
+- Dodjela po učeniku i grupi: postoji li, dodijeljeni iznos, tko je dodijelio, je li ispravljena i je li učenik potrošio bodove.
 - Nagrada: identifikator, cijena, zaliha.
-- Kupon: identifikator, nagrada, učenik, je li iskorišten.
-- Događaji za trag: dodjela, ispravak (stari i novi iznos, tko, kada), kupnja, označavanje kupona.
+- Kupon: identifikator, nagrada, učenik, školska godina kupnje, je li iskorišten (je li istekao računa se iz godine).
+- Događaji za trag: dodjela, ispravak (stari i novi iznos, tko, i vrijeme kao zaseban parametar), kupnja, označavanje kupona. Uz njih događaji za dodavanje i uklanjanje učitelja, postavljanje administratora, prijedlog i preuzimanje vlasništva, postavljanje modula, stvaranje grupe (s gradivom), dodavanje nagrade, promjenu cijene i završetak školske godine. Kod ostalih događaja vrijeme se čita iz bloka.
 
 ## Što se NE sprema na blockchain
 - Imena i drugi osobni podaci učenika i učitelja. Povezanost adrese s osobom vodi škola izvan lanca.
@@ -112,6 +119,11 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - **K25 (neuspjeh):** Zadano da učenik nije dobio bodove za grupu, kada učitelj pozove `ispraviBodove` za tog učenika i grupu, tada transakcija pada s porukom "Dodjela ne postoji", a saldo se ne mijenja.
 - **K26 (neuspjeh):** Zadano da nagrada ili kupon ne postoje, kada netko pozove `kupiNagradu`, `promijeniCijenu` ili `oznaciKupon` s tim identifikatorom, tada transakcija pada s porukom "Nagrada ne postoji", odnosno "Kupon ne postoji", a stanje se ne mijenja.
 
+- **K29 (uspjeh):** Zadano da je adresa učitelj, kada vlasnik pozove `ukloniUcitelja` za tu adresu, tada adresa više nije učitelj i njezin poziv `dodijeliBodove` pada s porukom "Nisi ucitelj".
+- **K30 (neuspjeh):** Zadano da račun nije vlasnik, kada pozove `postaviAdministratora` ili `postaviModul`, tada transakcija pada s porukom "Nisi vlasnik", a uloge i adresa modula se ne mijenjaju.
+- **K31 (neuspjeh):** Zadano da učenik ima 10 SMT, kada pozove `approve` za drugu adresu, tada transakcija pada s porukom "Prijenos tokena nije dopusten", a `allowance` ostaje 0.
+- **K32 (neuspjeh):** Zadano da adresa nije postavljeni modul, kada pozove `spaliZaKupnju` za učenika, tada transakcija pada s porukom "Nisi ovlasten", a saldo se ne mijenja.
+
 ## Izvan opsega
 - Povrat tokena nakon kupnje.
 - Prijenos tokena među učenicima.
@@ -127,4 +139,22 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 5. **Pravednost dodjele izvan ugovora:** tko procjenjuje je li dodjela pravedna (ugovor provjerava samo najveći broj bodova)?
 
 ## Sljedivost
-(popunjava se u Etapi 3)
+| Funkcija | Kriteriji |
+|---|---|
+| `dodajUcitelja` | K14, K27 |
+| `ukloniUcitelja` | K27, K29 |
+| `postaviAdministratora` | K27, K30 |
+| `postaviModul` | K27, K30 |
+| `prenesiVlasnistvo` | K15, K27 |
+| `prihvatiVlasnistvo` | K27, K28 |
+| `stvoriGrupu` | K22 |
+| `dodijeliBodove` | K1, K2, K3, K4, K20, K21, K24 |
+| `ispraviBodove` | K5, K6, K7, K21, K25 |
+| `zavrsiSkolskuGodinu` | K16, K17, K18 |
+| `spaliZaKupnju` | K6, K8, K19, K32 |
+| `transfer`, `transferFrom` | K11 |
+| `approve`, `allowance` | K31 |
+| `dodajNagradu` | K23 |
+| `promijeniCijenu` | K23, K26 |
+| `kupiNagradu` | K6, K8, K9, K10, K19, K26 |
+| `oznaciKupon` | K12, K13, K18, K26 |
