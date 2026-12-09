@@ -1,4 +1,5 @@
-# Naziv projekta
+
+# SMART Token – školska nagradna trgovina
 
 Autor: Filip Marić
 
@@ -6,8 +7,7 @@ JMBAG: 0314020904
 
 Oblik: Online
 
-Jedna rečenica: što aplikacija radi i za koju zajednicu.
-
+Aplikacija za privatnu STEAM školu u kojoj učitelji za riješene grupe zadataka dodjeljuju učenicima SMT tokene, koje učenici troše u školskoj nagradnoj trgovini.
 
 node -v
 v22.16.0

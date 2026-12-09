@@ -50,8 +50,11 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `ispraviBodove` | Učitelj koji je dodijelio, administrator, vlasnik | grupa, učenik, novi iznos | Jednom mijenja dodijeljeni iznos, uz trag | "Nisi ovlasten za ispravak"; "Ucenik je vec potrosio bodove"; "Iznos prelazi najveci broj bodova grupe"; "Ispravak je vec jednom napravljen"; "Dodjela ne postoji" |
 | `dodajNagradu` | Učitelj, administrator, vlasnik | cijena, zaliha | Dodaje nagradu u trgovinu | "Nisi ovlasten"; "Cijena mora biti veca od nule" |
 | `promijeniCijenu` | Učitelj, administrator, vlasnik | nagrada, nova cijena | Mijenja cijenu nagrade | "Nisi ovlasten"; "Cijena mora biti veca od nule"; "Nagrada ne postoji" |
-| `kupiNagradu` | Učenik | nagrada | Spaljuje cijenu, smanjuje zalihu, izdaje kupon | "Nedovoljno bodova"; "Nagrada nije na zalihi"; "Nagrada ne postoji" |
+| `kupiNagradu` | Učenik | nagrada | Spaljuje cijenu, smanjuje zalihu, izdaje kupon | "Nisi ucenik" (pozivatelj je vlasnik, administrator ili učitelj); "Nedovoljno bodova"; "Nagrada nije na zalihi"; "Nagrada ne postoji" |
 | `oznaciKupon` | Učitelj, administrator, vlasnik | kupon | Označava kupon iskorištenim | "Nisi ovlasten"; "Kupon je vec iskoristen"; "Kupon je istekao"; "Kupon ne postoji" |
+| konstruktor modula | Svatko (pri postavljanju ugovora) | adresa tokena | Postavlja adresu tokena s kojim modul radi | "Adresa tokena ne smije biti nula" |
+| `nagrada` | Svatko (view) | nagrada | Vraća cijenu i zalihu | "Nagrada ne postoji" |
+| `kupon` | Svatko (view) | kupon | Vraća nagradu, učenika, godinu, je li iskorišten i je li istekao | "Kupon ne postoji" |
 | `zavrsiSkolskuGodinu` | Administrator, vlasnik | — | Spaljuje sve tokene (saldo svih učenika postaje 0) i povećava broj školske godine za 1; time neiskorišteni kuponi istječu | "Nisi ovlasten" |
 | `postaviModul` | Vlasnik | adresa modula | Postavlja ili zamjenjuje ugovor trgovine koji smije spaljivati SMT pri kupnji | "Nisi vlasnik" |
 | `spaliZaKupnju` | Samo postavljeni modul | učenik, iznos | Spaljuje iznos SMT s adrese učenika pri kupnji nagrade | "Nisi ovlasten" |
@@ -71,8 +74,10 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 | `ispraviBodove` | da | da | samo ako je dodijelio | ne | ne |
 | `dodajNagradu` | da | da | da | ne | ne |
 | `promijeniCijenu` | da | da | da | ne | ne |
-| `kupiNagradu` | ne | ne | ne | da | ne |
+| `kupiNagradu` | ne ("Nisi ucenik") | ne ("Nisi ucenik") | ne ("Nisi ucenik") | da | ne |
 | `oznaciKupon` | da | da | da | ne | ne |
+| konstruktor modula | da | da | da | da | da |
+| `nagrada`, `kupon` (view) | da | da | da | da | da |
 | `zavrsiSkolskuGodinu` | da | da | ne | ne | ne |
 | `postaviModul` | da | ne | ne | ne | ne |
 | `spaliZaKupnju` | ne | ne | ne | ne | ne (samo postavljeni modul) |
@@ -131,6 +136,9 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 - **K31 (neuspjeh):** Zadano da učenik ima 10 SMT, kada pozove `approve` za drugu adresu, tada transakcija pada s porukom "Prijenos tokena nije dopusten", a `allowance` ostaje 0.
 - **K32 (neuspjeh):** Zadano da adresa nije postavljeni modul, kada pozove `spaliZaKupnju` za učenika, tada transakcija pada s porukom "Nisi ovlasten", a saldo se ne mijenja.
 - **K33 (neuspjeh):** Zadano da je račun vlasnik, kada pozove `transferOwnership` ili `renounceOwnership`, tada transakcija pada s porukom "Koristi prenesiVlasnistvo", a vlasnik se ne mijenja.
+- **K34 (neuspjeh):** Zadano da je račun učitelj i ima dovoljno SMT za nagradu koja postoji i ima zalihu, kada pozove `kupiNagradu`, tada transakcija pada s porukom "Nisi ucenik", a saldo, zaliha i kuponi se ne mijenjaju.
+- **K35 (neuspjeh):** Zadano da se modul postavlja s adresom tokena 0, kada se pokrene konstruktor modula, tada postavljanje pada s porukom "Adresa tokena ne smije biti nula".
+- **K36 (neuspjeh):** Zadano da račun nije vlasnik, administrator ni učitelj, kada pozove `dodajNagradu` ili `promijeniCijenu`, tada transakcija pada s porukom "Nisi ovlasten".
 
 ## Izvan opsega
 - Povrat tokena nakon kupnje.
@@ -145,23 +153,26 @@ Aplikacija za privatnu STEAM školu. Učitelji za riješene grupe zadataka dodje
 3. **Pravednost dodjele izvan ugovora:** tko procjenjuje je li dodjela pravedna (ugovor provjerava samo najveći broj bodova)?
 
 ## Sljedivost
-| Funkcija | Kriteriji |
-|---|---|
-| `dodajUcitelja` | K14, K27 |
-| `ukloniUcitelja` | K27, K29 |
-| `postaviAdministratora` | K27, K30 |
-| `postaviModul` | K27, K30 |
-| `prenesiVlasnistvo` | K15, K27 |
-| `prihvatiVlasnistvo` | K27, K28 |
-| `stvoriGrupu` | K22 |
-| `dodijeliBodove` | K1, K2, K3, K4, K20, K21, K24 |
-| `ispraviBodove` | K5, K6, K7, K21, K25 |
-| `zavrsiSkolskuGodinu` | K16, K17, K18 |
-| `spaliZaKupnju` | K6, K8, K19, K32 |
-| `transfer`, `transferFrom` | K11 |
-| `approve`, `allowance` | K31 |
-| `transferOwnership`, `renounceOwnership` | K33 |
-| `dodajNagradu` | K23 |
-| `promijeniCijenu` | K23, K26 |
-| `kupiNagradu` | K6, K8, K9, K10, K19, K26 |
-| `oznaciKupon` | K12, K13, K18, K26 |
+| Funkcija | Kriteriji | Test |
+|---|---|---|
+| `dodajUcitelja` | K14, K27 | "K14: ne-vlasnik ne smije dodati ucitelja"<br>"K27: novi vlasnik prihvati, stari pada s Nisi vlasnik" |
+| `ukloniUcitelja` | K27, K29 | "K27: novi vlasnik prihvati, stari pada s Nisi vlasnik"<br>"K29: uklonjeni ucitelj ne moze dodijeliti bodove" |
+| `postaviAdministratora` | K27, K30 | "K27: novi vlasnik prihvati, stari pada s Nisi vlasnik"<br>"K30: ne-vlasnik ne smije postaviti administratora ni modul" |
+| `postaviModul` | K27, K30 | "K27: novi vlasnik prihvati, stari pada s Nisi vlasnik"<br>"K30: ne-vlasnik ne smije postaviti administratora ni modul" |
+| `prenesiVlasnistvo` | K15, K27 | "K15: prijedlog novog vlasnika, stari i dalje vlasnik"<br>"K27: novi vlasnik prihvati, stari pada s Nisi vlasnik" |
+| `prihvatiVlasnistvo` | K27, K28 | "K27: novi vlasnik prihvati, stari pada s Nisi vlasnik"<br>"K28: druga adresa ne moze prihvatiti vlasnistvo" |
+| `stvoriGrupu` | K22 | "K22: grupa s najvecim brojem bodova 0 pada" |
+| `dodijeliBodove` | K1, K2, K3, K4, K20, K21, K24 | "K1: ucitelj dodijeli 15 bodova u grupi s najvise 20"<br>"K2: dodjela iznad najveceg broja bodova pada"<br>"K3: ucenik ne smije dodijeliti bodove"<br>"K4: druga dodjela za isti par ucenik i grupa pada"<br>"K20: dodjela tocno najveceg broja bodova prolazi"<br>"K21: dodjela 0 bodova prolazi i trosi jedinu dodjelu"<br>"K24: dodjela za nepostojecu grupu 999 pada" |
+| `ispraviBodove` | K5, K6, K7, K21, K25 | "K5: isti ucitelj ispravi 15 na 18 uz trag"<br>"K6: ispravak nakon kupnje pada"<br>"K7: drugi ucitelj ne smije ispraviti tudu dodjelu"<br>"K21: dodjela 0 bodova prolazi i trosi jedinu dodjelu"<br>"K25: ispravak nepostojece dodjele pada" |
+| `zavrsiSkolskuGodinu` | K16, K17, K18 | "K16: administrator zavrsi godinu, saldi 0 i kupon istekao"<br>"K17: ucitelj ne smije zavrsiti godinu"<br>"K18: oznacavanje isteklog kupona pada" |
+| `spaliZaKupnju` | K6, K8, K19, K32 | "K6: ispravak nakon kupnje pada"<br>"K8: kupnja spaljuje 20, smanjuje zalihu i izdaje kupon"<br>"K19: kupnja nagrade s neogranicenom zalihom"<br>"K32: adresa koja nije modul ne smije spaljivati" |
+| `transfer`, `transferFrom` | K11 | "K11: transfer i transferFrom padaju" |
+| `approve`, `allowance` | K31 | "K31: approve pada, allowance ostaje 0" |
+| `transferOwnership`, `renounceOwnership` | K33 | "K33: transferOwnership i renounceOwnership padaju" |
+| `dodajNagradu` | K23, K36 | "K23: cijena 0 pri dodavanju i promjeni pada"<br>"K36: posjetitelj ne smije dodati nagradu ni promijeniti cijenu" |
+| `promijeniCijenu` | K23, K26, K36 | "K23: cijena 0 pri dodavanju i promjeni pada"<br>"K26: nepostojeca nagrada ili kupon"<br>"K36: posjetitelj ne smije dodati nagradu ni promijeniti cijenu" |
+| `kupiNagradu` | K6, K8, K9, K10, K19, K26, K34 | "K6: ispravak nakon kupnje pada"<br>"K8: kupnja spaljuje 20, smanjuje zalihu i izdaje kupon"<br>"K9: kupnja bez dovoljno bodova pada"<br>"K10: kupnja nagrade sa zalihom 0 pada"<br>"K19: kupnja nagrade s neogranicenom zalihom"<br>"K26: nepostojeca nagrada ili kupon"<br>"K34: ucitelj, administrator i vlasnik ne smiju kupovati" |
+| `oznaciKupon` | K12, K13, K18, K26 | "K12: ucitelj oznaci kupon iskoristenim"<br>"K13: ponovno oznacavanje kupona pada"<br>"K18: oznacavanje isteklog kupona pada"<br>"K26: nepostojeca nagrada ili kupon" |
+| konstruktor modula | K35 | "K35: deploy modula s adresom tokena 0 pada" |
+| `nagrada` | K8, K10, K19, K23, K26 | "K8: kupnja spaljuje 20, smanjuje zalihu i izdaje kupon"<br>"K10: kupnja nagrade sa zalihom 0 pada"<br>"K19: kupnja nagrade s neogranicenom zalihom"<br>"K23: cijena 0 pri dodavanju i promjeni pada"<br>"K26: nepostojeca nagrada ili kupon" |
+| `kupon` | K8, K12, K13, K16, K18, K26 | "K8: kupnja spaljuje 20, smanjuje zalihu i izdaje kupon"<br>"K12: ucitelj oznaci kupon iskoristenim"<br>"K13: ponovno oznacavanje kupona pada"<br>"K16: administrator zavrsi godinu, saldi 0 i kupon istekao"<br>"K18: oznacavanje isteklog kupona pada"<br>"K26: nepostojeca nagrada ili kupon" |

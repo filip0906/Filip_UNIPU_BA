@@ -37,13 +37,46 @@ Provjerio i ispravio: odlučio sam da sve grupe i bodovi idu u ISmartToken. ID-j
 Naučio sam: Daljnjim radom zaključio sam da SPEC će se morati doraditi kroz daljnji razvoj projekta. U SPEC je pisalo da učenik vidi samo svoje bodove, ali sam zaboravio da u blockchainu svatko može vidjeti svačije bodove
 
 ## 09.12.2026. – Etapa 3: token i provjera u Remixu
-- **Tražio sam:** (dopiši)
-- **AI je vratio:** (dopiši)
-- **Provjerio i ispravio:** (dopiši)
-- **Naučio sam:** (dopiši)
+- **Tražio sam:** Tražio sam od AI da napiše ugovor tokena koji implementira sučelje ISmartToken, da koristi OpenZeppelin (ERC20 i Ownable) i drži se SPEC-a, da ne dodaje funkcije kojih nema u sučelju i da pita ako nešto nije u SPEC-u.
+- **AI je vratio:** od AI sam dobio token, ali i Hardhat datoteke i funkcije kojih nema u sučelju i pravilo za ispravak iz prošle godine.
+- **Provjerio i ispravio:** Obrisao sam višak datoteka, kompajlirao bez ikakvih upozorenja i provjerio odgovaraju li Sljedivosti. Odlučio sam također prihvatiti dodane funkcije i upisao ih u SPEC kao K33.
+- **Naučio sam:** da nepotpuna poruka poslana prema AI agentu može dodati više stvari nego sam tražio. Također sam naučio da OpenZeppelin ima svoj prijenos vlasništva te da ga je trebalo isključiti kako bi radio dvokoračni prijenos.
 
 | Kriterij | Što sam kliknuo | Očekivano | Dobiveno (poruka iz konzole) |
 |---|---|---|---|
-| K1 | | | |
-| K3 | | | |
-| K11 | | | |
+| K1 | Account 1 (vlasnik): dodajUcitelja(Account 2). Account 2: stvoriGrupu("Arduino", 20), zatim dodijeliBodove(1, Account 3, 15). Zatim balanceOf(Account 3) | Prolazi, saldo 15 SMT | Prolazi, balanceOf = 15 |
+| K3 | S Account 3 (nije učitelj) pozvao dodijeliBodove(1, Account 3, 15) | Pada: "Nisi ucitelj" | Pada: "Nisi ucitelj" |
+| K11 | S Account 3 pozvao transfer(Account 4, 5) | Pada: "Prijenos tokena nije dopusten" | Pada: "Prijenos tokena nije dopusten" |
+
+![K1](slike/k1.png)
+![K3](slike/k3.jpg)
+![K11](slike/k11.jpg)
+
+## 09.12.2026. – Etapa 4: Hardhat i modul
+- **Tražio sam:** od AI da napiše SmartModul.sol koji implementira ISmartModul, preko tokena, bez dodatnih funkcija i pretpostavki
+- **AI je vratio:** AI je vratio plan i 5 pitanja: tko smije kupiti, broje li se ID-jevi od 1, kojim redoslijedom idu provjere, treba li provjeravati adresu 0 i smije li učitelj kupovati.
+- **Provjerio i ispravio:** Na pitanja sam odgovorio da samo učenik može kupovati, adresa 0 se odbija. Dodani su K34("Nisi ucenik") i K35 ("Adresa tokena ne smije biti nula"). Odluka o adresi 0 je baš zato dovela do novog kriterija. Postavio sam Hardhat 3, obrisao primjere koje je dodao (Counter) i sve se kompajlira.
+- **Naučio sam:** Da u SPEC-u još uvijek može se naći greška iako sam ga više puta provjerio.
+
+## 09.12.2026. – Etapa 4: testovi
+- **Tražio sam:** testove u mapi test/ za Hardhat 3, za svaki kriterij K1 do K35, s imenom testa koji počinje oznakom kriterija.
+- **AI je vratio:** datoteku test/Smart.ts s 36 testova koji svi prolaze. Neuspješni testovi provjeravaju točnu poruku greške i da se stanje ne mijenja.
+- **Provjerio i ispravio:**
+- **Naučio sam:**
+
+## 09.12.2026. – Etapa 4: greška AI-ja 1
+- **Tražio sam:** testove za svaki kriterij K1 do K35.
+- **AI je vratio:** dva testa s oznakom K23. Drugi je provjeravao poruku "Nisi ovlasten", a za nju nije postojao kriterij.
+- **Provjerio i ispravio:**primijetio si da test nema kriterij, dodao si K36 i preimenovao test.
+
+## 09.12.2026. – Etapa 4: greška AI-ja 2
+- **Tražio sam:** 
+- **AI je vratio:** testove s network.connect(), koji Hardhat označava kao zastario (deprecated), i varijable tipa any, pa TypeScript ne provjerava pozive.
+- **Provjerio i ispravio:**
+- **Naučio sam:**
+
+## 09.12.2026. – Etapa 4: greška AI-ja 3
+- **Tražio sam:**
+- **AI je vratio:**
+- **Provjerio i ispravio:**
+- **Naučio sam:**
